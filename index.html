@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Offers & Cards</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 16px; background: #111; color: #eee; }
+    input, button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #333; background: #1e1e1e; color: #fff; font-size: 16px; box-sizing: border-box; }
+    button { background: #2563eb; border: none; font-weight: bold; cursor: pointer; }
+    .card { background: #1c1c1e; padding: 12px; border-radius: 10px; margin-bottom: 10px; border-left: 4px solid #3b82f6; }
+    .meta { font-size: 12px; color: #9ca3af; margin-top: 6px; display: flex; justify-content: space-between; }
+    .badge { background: #333; padding: 2px 8px; border-radius: 4px; font-weight: bold; color: #93c5fd; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tabs button { flex: 1; background: #27272a; }
+    .tabs button.active { background: #2563eb; }
+  </style>
+</head>
+<body>
+  <div class="tabs">
+    <button id="tab-offers" class="active" onclick="showTab('offers')">Active Offers</button>
+    <button id="tab-cards" onclick="showTab('cards')">Best Card</button>
+  </div>
+
+  <div id="view-offers">
+    <input type="search" id="search" placeholder="Search merchant (e.g. Nike, Starbucks)..." oninput="renderOffers()" />
+    <div id="status" style="font-size: 13px; color: #9ca3af; margin-bottom: 10px;"></div>
+    <div id="offers-list"></div>
+    <button style="background:#333; margin-top:20px;" onclick="resetConfig()">Update Gist ID / Token</button>
+  </div>
+
+  <div id="view-cards" style="display:none;">
+    <div id="cards-list"></div>
+  </div>
+
+  <script>
+    // Edit your base card rules here anytime:
+    const BEST_CARDS = [
+      { category: "Dining", card: "3x / 4x Dining Card" },
+      { category: "Groceries", card: "3x / 4x Grocery Card" },
+      { category: "Travel / Flights", card: "3x–5x Travel Card" },
+      { category: "Everything Else", card: "2x Catch-All Card" }
+    ];
+
+    let allOffers = [];
+
+    function showTab(tab) {
+      document.getElementById("view-offers").style.display = tab === "offers" ? "block" : "none";
+      document.getElementById("view-cards").style.display = tab === "cards" ? "block" : "none";
+      document.getElementById("tab-offers").classList.toggle("active", tab === "offers");
+      document.getElementById("tab-cards").classList.toggle("active", tab === "cards");
+    }
+
+    function resetConfig() {
+      localStorage.removeItem("gist_id");
+      localStorage.removeItem("gh_token");
+      loadOffers();
+    }
+
+    async function loadOffers() {
+      let gistId = localStorage.getItem("gist_id");
+      let token = localStorage.getItem("gh_token");
+
+      if (!gistId || !token) {
+        gistId = prompt("Enter your GitHub Gist ID:");
+        token = prompt("Enter your GitHub Fine-Grained Token:");
+        if (!gistId || !token) return;
+        localStorage.setItem("gist_id", gistId.trim());
+        localStorage.setItem("gh_token", token.trim());
+      }
+
+      document.getElementById("status").textContent = "Loading offers...";
+      const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+        headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json" }
+      });
+
+      if (!res.ok) {
+        document.getElementById("status").textContent = "Error loading Gist. Check your ID/Token.";
+        return;
+      }
+
+      const data = await res.json();
+      const raw = JSON.parse(data.files["offers.json"]?.content || "[]");
+      const today = new Date().toISOString().split("T")[0];
+
+      // Auto-hide expired offers
+      allOffers = raw.filter((o) => !o.expires || o.expires >= today);
+      document.getElementById("status").textContent = `Showing ${allOffers.length} active offers (expired hidden).`;
+      renderOffers();
+    }
+
+    function renderOffers() {
+      const q = document.getElementById("search").value.toLowerCase();
+      const filtered = allOffers.filter((o) =>
+        o.text.toLowerCase().includes(q) || o.bank.toLowerCase().includes(q)
+      );
+
+      document.getElementById("offers-list").innerHTML = filtered.map((o) => `
+        <div class="card">
+          <div>${o.text}</div>
+          <div class="meta">
+            <span class="badge">${o.bank}</span>
+            <span>${o.expires ? "Exp: " + o.expires : "Added: " + o.addedAt}</span>
+          </div>
+        </div>
+      `).join("") || "<p style='color:#888'>No matching offers.</p>";
+    }
+
+    document.getElementById("cards-list").innerHTML = BEST_CARDS.map((c) => `
+      <div class="card"><strong>${c.category}</strong><div>${c.card}</div></div>
+    `).join("");
+
+    loadOffers();
+  </script>
+</body>
+</html>
