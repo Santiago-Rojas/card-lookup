@@ -1,3 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>My Offers & Cards</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 16px; background: #111; color: #eee; }
+    input, select, button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #333; background: #1e1e1e; color: #fff; font-size: 16px; box-sizing: border-box; }
+    button { background: #2563eb; border: none; font-weight: bold; cursor: pointer; }
+    .card { background: #1c1c1e; padding: 12px; border-radius: 10px; margin-bottom: 10px; border-left: 4px solid #3b82f6; }
+    .meta { font-size: 12px; color: #9ca3af; margin-top: 6px; display: flex; justify-content: space-between; }
+    .badge { background: #333; padding: 2px 8px; border-radius: 4px; font-weight: bold; color: #93c5fd; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tabs button { flex: 1; background: #27272a; }
+    .tabs button.active { background: #2563eb; }
+    .rank-box { background: #18181b; border: 1px solid #333; border-radius: 10px; padding: 12px; margin: 8px 0 14px 0; }
+    .rank-item { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid #27272a; }
+    .rank-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .rank-num { background: #2563eb; color: #fff; font-size: 12px; font-weight: bold; padding: 2px 7px; border-radius: 6px; flex-shrink: 0; margin-top: 2px; }
+    .rank-num.secondary { background: #3f3f46; color: #d4d4d8; }
+    .rank-note { font-size: 13px; color: #9ca3af; margin-top: 2px; }
+    .settings-box { background: #18181b; border: 1px solid #333; border-radius: 10px; padding: 12px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="tabs">
+    <button id="tab-offers" class="active" onclick="showTab('offers')">Active Offers</button>
+    <button id="tab-cards" onclick="showTab('cards')">All Categories</button>
+  </div>
+
+  <div id="view-offers">
+    <input type="search" id="search" placeholder="Search merchant (e.g. Nike, Starbucks)..." oninput="renderOffers()" />
+
+    <select id="category-select" onchange="renderCategoryHierarchy()">
+      <option value="">-- Or pick a category for best card --</option>
+    </select>
+    <div id="category-result" style="display:none;"></div>
+
+    <div id="status" style="font-size: 13px; color: #9ca3af; margin-bottom: 10px;"></div>
+    <div id="offers-list"></div>
+      
 <button style="background:#333; margin-top:20px;" onclick="toggleSettings()">Update Gist ID / Token</button>
     <div id="settings-box" class="settings-box" style="display:none;">
       <input type="text" id="input-gist-id" placeholder="GitHub Gist ID" />
