@@ -1,44 +1,225 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" href="data:," />
-  <title>My Offers & Cards</title>
-  <style>
-    body { font-family: -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 16px; background: #111; color: #eee; }
-    input, select, button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #333; background: #1e1e1e; color: #fff; font-size: 16px; box-sizing: border-box; }
-    button { background: #2563eb; border: none; font-weight: bold; cursor: pointer; }
-    .card { background: #1c1c1e; padding: 12px; border-radius: 10px; margin-bottom: 10px; border-left: 4px solid #3b82f6; }
-    .meta { font-size: 12px; color: #9ca3af; margin-top: 6px; display: flex; justify-content: space-between; }
-    .badge { background: #333; padding: 2px 8px; border-radius: 4px; font-weight: bold; color: #93c5fd; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
-    .tabs button { flex: 1; background: #27272a; }
-    .tabs button.active { background: #2563eb; }
-    .rank-box { background: #18181b; border: 1px solid #333; border-radius: 10px; padding: 12px; margin: 8px 0 14px 0; }
-    .rank-item { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid #27272a; }
-    .rank-item:last-child { border-bottom: none; padding-bottom: 0; }
-    .rank-num { background: #2563eb; color: #fff; font-size: 12px; font-weight: bold; padding: 2px 7px; border-radius: 6px; flex-shrink: 0; margin-top: 2px; }
-    .rank-num.secondary { background: #3f3f46; color: #d4d4d8; }
-    .rank-note { font-size: 13px; color: #9ca3af; margin-top: 2px; }
-    .settings-box { background: #18181b; border: 1px solid #333; border-radius: 10px; padding: 12px; margin-top: 12px; }
-  </style>
-</head>
-<body>
-  <div class="tabs">
-    <button id="tab-offers" class="active" onclick="showTab('offers')">Active Offers</button>
-    <button id="tab-cards" onclick="showTab('cards')">All Categories</button>
+<button style="background:#333; margin-top:20px;" onclick="toggleSettings()">Update Gist ID / Token</button>
+    <div id="settings-box" class="settings-box" style="display:none;">
+      <input type="text" id="input-gist-id" placeholder="GitHub Gist ID" />
+      <input type="password" id="input-gh-token" placeholder="GitHub Classic Token (gist scope)" />
+      <button onclick="saveSettings()">Save & Reload Offers</button>
+    </div>
   </div>
 
-  <div id="view-offers">
-    <input type="search" id="search" placeholder="Search merchant (e.g. Nike, Starbucks)..." oninput="renderOffers()" />
+  <div id="view-cards" style="display:none;">
+    <div id="cards-list"></div>
+  </div>
 
-    <select id="category-select" onchange="renderCategoryHierarchy()">
-      <option value="">-- Or pick a category for best card --</option>
-    </select>
-    <div id="category-result" style="display:none;"></div>
+  <script>
+    const BEST_CARDS = [
+      {
+        category: "Dining & Restaurants",
+        hierarchy: [
+          { card: "Amex Gold (Resy Rewards spots)", note: "8x MR total at participating Resy restaurants" },
+          { card: "Citi Custom Cash", note: "5x TYP (up to $500/billing cycle)" },
+          { card: "Amex Gold", note: "4x MR (overflow or international dining)" },
+          { card: "Chase Sapphire Reserve / Citi Strata Premier", note: "3x backup if Amex isn't accepted" }
+        ]
+      },
+      {
+        category: "Groceries & Supermarkets",
+        hierarchy: [
+          { card: "Chase Freedom Flex (Q1)", note: "5x UR ($1.5k cap, excl. Walmart/Target)" },
+          { card: "Amex Gold", note: "4x MR at U.S. supermarkets (up to $25k/yr)" },
+          { card: "Discover it (Q1)", note: "5% cash back ($1.5k cap)" },
+          { card: "Citi Strata Premier", note: "3x TYP backup" }
+        ]
+      },
+      {
+        category: "Select Streaming Services",
+        hierarchy: [
+          { card: "Chase Freedom Flex (Q1)", note: "5x UR ($1.5k cap)" },
+          { card: "Capital One Venture", note: "2x Miles backup" }
+        ]
+      },
+      {
+        category: "Home Improvement & Department Stores",
+        hierarchy: [
+          { card: "Discover it (Q1)", note: "5% cash back ($1.5k cap)" },
+          { card: "Capital One Venture", note: "2x Miles backup" }
+        ]
+      },
+      {
+        category: "Flights (Direct)",
+        hierarchy: [
+          { card: "Amex Platinum", note: "5x MR booked direct with airlines" },
+          { card: "Chase Sapphire Reserve", note: "3x UR (stronger trip delay/cancellation protections)" }
+        ]
+      },
+      {
+        category: "Hotels & General Travel / Transit",
+        hierarchy: [
+          { card: "Amex Gold (Prepaid Amex Travel)", note: "5x MR on prepaid hotels via Amex Travel" },
+          { card: "Chase Sapphire Reserve", note: "3x UR on all travel & transit" },
+          { card: "Citi Strata Premier", note: "3x TYP on hotels" }
+        ]
+      },
+      {
+        category: "Internet, Cable & Phone",
+        hierarchy: [
+          { card: "Chase Ink Business Cash", note: "5x UR ($25k/yr cap)" },
+          { card: "Capital One Venture", note: "2x Miles backup" }
+        ]
+      },
+      {
+        category: "Office Supply Stores",
+        hierarchy: [
+          { card: "Chase Ink Business Cash", note: "5x UR ($25k/yr cap)" },
+          { card: "Capital One Venture", note: "2x Miles backup" }
+        ]
+      },
+      {
+        category: "Gas & EV Charging",
+        hierarchy: [
+          { card: "Citi Strata Premier", note: "3x TYP" },
+          { card: "Chase Ink Business Cash", note: "2x UR backup" }
+        ]
+      },
+      {
+        category: "Drugstores & Pharmacies",
+        hierarchy: [
+          { card: "Chase Freedom Flex", note: "3x UR" },
+          { card: "Capital One Venture", note: "2x Miles backup" }
+        ]
+      },
+      {
+        category: "Everything Else (Catch-All)",
+        hierarchy: [
+          { card: "Capital One Venture", note: "2x Miles on all non-bonused spend" }
+        ]
+      }
+    ];
 
-    <div id="status" style="font-size: 13px; color: #9ca3af; margin-bottom: 10px;"></div>
-    <div id="offers-list"></div>
+    let allOffers = [];
 
-    <button
+    function showTab(tab) {
+      document.getElementById("view-offers").style.display = tab === "offers" ? "block" : "none";
+      document.getElementById("view-cards").style.display = tab === "cards" ? "block" : "none";
+      document.getElementById("tab-offers").classList.toggle("active", tab === "offers");
+      document.getElementById("tab-cards").classList.toggle("active", tab === "cards");
+    }
+
+    function buildHierarchyHTML(hierarchy) {
+      return hierarchy.map((item, idx) => `
+        <div class="rank-item">
+          <span class="rank-num ${idx > 0 ? "secondary" : ""}">#${idx + 1}</span>
+          <div>
+            <strong>${item.card}</strong>
+            <div class="rank-note">${item.note}</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function populateCategories() {
+      const select = document.getElementById("category-select");
+      BEST_CARDS.forEach((c, idx) => {
+        const opt = document.createElement("option");
+        opt.value = idx;
+        opt.textContent = c.category;
+        select.appendChild(opt);
+      });
+
+      document.getElementById("cards-list").innerHTML = BEST_CARDS.map((c) => `
+        <div class="card">
+          <strong style="display:block; margin-bottom:6px;">${c.category}</strong>
+          ${buildHierarchyHTML(c.hierarchy)}
+        </div>
+      `).join("");
+    }
+
+    function renderCategoryHierarchy() {
+      const idx = document.getElementById("category-select").value;
+      const box = document.getElementById("category-result");
+
+      if (idx === "") {
+        box.style.display = "none";
+        box.innerHTML = "";
+        return;
+      }
+
+      box.style.display = "block";
+      box.innerHTML = `<div class="rank-box">${buildHierarchyHTML(BEST_CARDS[idx].hierarchy)}</div>`;
+    }
+
+    function toggleSettings(forceShow = false) {
+      const box = document.getElementById("settings-box");
+      const show = forceShow || box.style.display === "none";
+      box.style.display = show ? "block" : "none";
+      if (show) {
+        document.getElementById("input-gist-id").value = localStorage.getItem("gist_id") || "";
+        document.getElementById("input-gh-token").value = localStorage.getItem("gh_token") || "";
+      }
+    }
+
+    function saveSettings() {
+      const gistId = document.getElementById("input-gist-id").value.trim();
+      const token = document.getElementById("input-gh-token").value.trim();
+      if (!gistId || !token) return;
+      localStorage.setItem("gist_id", gistId);
+      localStorage.setItem("gh_token", token);
+      document.getElementById("settings-box").style.display = "none";
+      loadOffers();
+    }
+
+    async function loadOffers() {
+      const gistId = localStorage.getItem("gist_id");
+      const token = localStorage.getItem("gh_token");
+
+      if (!gistId || !token) {
+        document.getElementById("status").textContent = "Enter your Gist ID & Token below to load offers.";
+        toggleSettings(true);
+        return;
+      }
+
+      document.getElementById("status").textContent = "Loading offers...";
+      try {
+        const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+          headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json" }
+        });
+
+        if (!res.ok) {
+          document.getElementById("status").textContent = "Error loading Gist. Check your ID/Token below.";
+          toggleSettings(true);
+          return;
+        }
+
+        const data = await res.json();
+        const raw = JSON.parse(data.files["offers.json"]?.content || "[]");
+        const today = new Date().toISOString().split("T")[0];
+
+        allOffers = raw.filter((o) => !o.expires || o.expires >= today);
+        document.getElementById("status").textContent = `Showing ${allOffers.length} active offers (expired hidden).`;
+        renderOffers();
+      } catch (err) {
+        document.getElementById("status").textContent = "Network error loading Gist.";
+      }
+    }
+
+    function renderOffers() {
+      const q = document.getElementById("search").value.toLowerCase();
+      const filtered = allOffers.filter((o) =>
+        o.text.toLowerCase().includes(q) || o.bank.toLowerCase().includes(q)
+      );
+
+      document.getElementById("offers-list").innerHTML = filtered.map((o) => `
+        <div class="card">
+          <div>${o.text}</div>
+          <div class="meta">
+            <span class="badge">${o.bank}</span>
+            <span>${o.expires ? "Exp: " + o.expires : "Added: " + o.addedAt}</span>
+          </div>
+        </div>
+      `).join("") || "<p style='color:#888'>No matching offers.</p>";
+    }
+
+    populateCategories();
+    loadOffers();
+  </script>
+</body>
+</html>
