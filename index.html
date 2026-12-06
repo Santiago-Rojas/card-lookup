@@ -33,6 +33,13 @@
   <div id="view-offers">
     <input type="search" id="search" placeholder="Search merchant (e.g. Nike, Starbucks)..." oninput="renderOffers()" />
 
+    <select id="sort-select" onchange="renderOffers()">
+      <option value="expiry">Sort: Expiring Soonest</option>
+      <option value="card">Sort: Card (A–Z)</option>
+      <option value="pct">Sort: Highest % Back</option>
+      <option value="dollar">Sort: Highest $ Back</option>
+    </select>
+
     <select id="category-select" onchange="renderCategoryHierarchy()">
       <option value="">-- Or pick a category for best card --</option>
     </select>
@@ -40,8 +47,8 @@
 
     <div id="status" style="font-size: 13px; color: #9ca3af; margin-bottom: 10px;"></div>
     <div id="offers-list"></div>
-      
-<button style="background:#333; margin-top:20px;" onclick="toggleSettings()">Update Gist ID / Token</button>
+
+    <button style="background:#333; margin-top:20px;" onclick="toggleSettings()">Update Gist ID / Token</button>
     <div id="settings-box" class="settings-box" style="display:none;">
       <input type="text" id="input-gist-id" placeholder="GitHub Gist ID" />
       <input type="password" id="input-gh-token" placeholder="GitHub Classic Token (gist scope)" />
@@ -236,7 +243,9 @@
         const raw = JSON.parse(data.files["offers.json"]?.content || "[]");
         const today = new Date().toISOString().split("T")[0];
 
-        allOffers = raw.filter((o) => !o.expires || o.expires >= today);
+        allOffers = raw.filter((o) =>
+          o.text && o.text.trim().length > 2 && (!o.expires || o.expires >= today)
+        );
         document.getElementById("status").textContent = `Showing ${allOffers.length} active offers (expired hidden).`;
         renderOffers();
       } catch (err) {
@@ -244,11 +253,47 @@
       }
     }
 
+    function extractPercent(text) {
+      const m = text.match(/(\d+(?:\.\d+)?)\s*%/);
+      return m ? parseFloat(m[1]) : -1;
+    }
+
+    function extractDollarReward(text) {
+      const rewardMatch =
+        text.match(/(?:get|earn|save)\s*\$(\d+(?:\.\d+)?)/i) ||
+        text.match(/\$(\d+(?:\.\d+)?)\s*(?:back|off|credit|cash)/i);
+      if (rewardMatch) return parseFloat(rewardMatch[1]);
+
+      if (!/spend/i.test(text)) {
+        const plainMatch = text.match(/\$(\d+(?:\.\d+)?)/);
+        if (plainMatch) return parseFloat(plainMatch[1]);
+      }
+      return -1;
+    }
+
     function renderOffers() {
       const q = document.getElementById("search").value.toLowerCase();
+      const sortBy = document.getElementById("sort-select")?.value || "expiry";
+
       const filtered = allOffers.filter((o) =>
         o.text.toLowerCase().includes(q) || o.bank.toLowerCase().includes(q)
       );
+
+      filtered.sort((a, b) => {
+        const expA = a.expires || "9999-99-99";
+        const expB = b.expires || "9999-99-99";
+
+        if (sortBy === "card") {
+          return a.bank.localeCompare(b.bank) || expA.localeCompare(expB);
+        }
+        if (sortBy === "pct") {
+          return extractPercent(b.text) - extractPercent(a.text) || expA.localeCompare(expB);
+        }
+        if (sortBy === "dollar") {
+          return extractDollarReward(b.text) - extractDollarReward(a.text) || expA.localeCompare(expB);
+        }
+        return expA.localeCompare(expB) || a.bank.localeCompare(b.bank);
+      });
 
       document.getElementById("offers-list").innerHTML = filtered.map((o) => `
         <div class="card">
